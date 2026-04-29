@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>VOID SWEEP</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Exo+2:wght@400;600;700&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --space:#05080f;--space2:#0a1020;--panel:#0d1828;--panel2:#111e35;
+  --border:#1e3a6a;--border2:#2a5090;--accent:#4a9eff;--accent2:#7bc8ff;
+  --purple:#9b6fff;--cyan:#00e5ff;--green:#39ff88;--red:#ff4060;--orange:#ff8c20;--gold:#ffd060;
+  --tile-off:#0f1f3a;--tile-off2:#162840;--tile-off3:#1a3050;--tile-on:#080e1c;
+  --text:#c8e0ff;--text2:#7aa8dd;--text3:#3d6a9a;
+  --num1:#5aafff;--num2:#39ff88;--num3:#ff4060;--num4:#b070ff;
+  --num5:#ff8c20;--num6:#00e5ff;--num7:#ffe060;--num8:#aaaaaa;
+}
+
+body{background:var(--space);font-family:'Exo 2',sans-serif;color:var(--text);user-select:none;min-height:100vh;}
+canvas#starfield{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;}
+#app{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;padding:14px 8px 28px;min-height:100vh;}
+
+/* ── TITLE ── */
+.title-row{text-align:center;margin-bottom:10px;}
+.game-title{font-family:'Orbitron',monospace;font-size:22px;font-weight:900;color:var(--accent2);letter-spacing:2px;}
+.game-sub{font-size:11px;color:var(--text3);font-weight:600;letter-spacing:3px;text-transform:uppercase;margin-top:2px;}
+
+/* ── TOP PANEL ── */
+.top-panel{
+  background:var(--panel);border:1px solid var(--border2);border-radius:14px;
+  padding:10px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  justify-content:space-between;width:100%;max-width:760px;margin-bottom:10px;
+  box-shadow:0 0 24px rgba(74,158,255,0.12),inset 0 1px 0 rgba(74,158,255,0.1);
+}
+.stat{display:flex;align-items:center;gap:8px;}
+.stat-icon{font-size:18px;}
+.stat-block{display:flex;flex-direction:column;}
+.stat-val{font-family:'Orbitron',monospace;font-size:16px;font-weight:700;color:var(--accent2);}
+.stat-label{font-size:10px;color:var(--text3);letter-spacing:1.5px;text-transform:uppercase;}
+
+/* ── ANIMATED SVG CLOCK ── */
+#clock-svg{width:28px;height:28px;flex-shrink:0;}
+#clock-face{fill:rgba(10,16,32,0.7);stroke:var(--border2);stroke-width:1.5;}
+#clock-hour{stroke:var(--accent2);stroke-width:2.2;stroke-linecap:round;transform-origin:14px 14px;}
+#clock-min{stroke:var(--cyan);stroke-width:1.5;stroke-linecap:round;transform-origin:14px 14px;}
+#clock-sec{stroke:var(--accent);stroke-width:1;stroke-linecap:round;transform-origin:14px 14px;}
+#clock-dot{fill:var(--accent2);}
+.clock-tick{stroke:var(--border2);stroke-width:1;}
+
+/* ── GEAR BUTTON ── */
+.gear-wrap{position:relative;display:flex;align-items:center;}
+#gear-btn{
+  width:46px;height:46px;
+  background:var(--panel2);
+  border:1px solid var(--border2);
+  border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;
+  transition:border-color 0.2s,box-shadow 0.2s,background 0.2s;
+  position:relative;
+  flex-shrink:0;
+}
+#gear-btn:hover{
+  border-color:var(--accent);
+  box-shadow:0 0 14px rgba(74,158,255,0.35);
+  background:rgba(74,158,255,0.08);
+}
+#gear-btn.muted{border-color:var(--red);box-shadow:0 0 8px rgba(255,64,96,0.2);}
+#gear-btn.muted #gear-svg{opacity:0.45;}
+#gear-svg{width:22px;height:22px;transition:opacity 0.2s;}
+.gear-inner{fill:none;stroke:var(--accent2);stroke-width:1.8;stroke-linejoin:round;}
+.gear-center{fill:var(--panel);stroke:var(--accent2);stroke-width:1.4;}
+/* hover spin */
+#gear-btn:hover #gear-svg{animation:gear-spin 2s linear infinite;}
+@keyframes gear-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+
+/* mute x overlay */
+#mute-x{
+  position:absolute;inset:0;border-radius:50%;
+  display:none;align-items:center;justify-content:center;pointer-events:none;
+}
+#gear-btn.muted #mute-x{display:flex;}
+#mute-x svg{width:14px;height:14px;opacity:0.85;}
+
+/* hold tooltip hint */
+#gear-hint{
+  position:absolute;bottom:-22px;left:50%;transform:translateX(-50%);
+  font-size:9px;color:var(--text3);white-space:nowrap;letter-spacing:.3px;
+  opacity:0;transition:opacity 0.2s;pointer-events:none;
+}
+#gear-btn:hover~#gear-hint,#gear-wrap:hover #gear-hint{opacity:1;}
+
+/* ── SOUND DROPDOWN ── */
+#snd-dropdown{
+  position:absolute;top:calc(100% + 10px);right:0;z-index:100;
+  width:280px;
+  background:var(--panel);
+  border:1px solid var(--border2);
+  border-radius:14px;
+  padding:14px 14px 12px;
+  box-shadow:0 8px 40px rgba(0,0,0,0.5),0 0 24px rgba(74,158,255,0.12),inset 0 1px 0 rgba(74,158,255,0.08);
+  opacity:0;transform:translateY(-8px) scale(0.97);
+  pointer-events:none;
+  transition:opacity 0.22s cubic-bezier(.22,1,.36,1),transform 0.22s cubic-bezier(.22,1,.36,1);
+}
+#snd-dropdown.open{opacity:1;transform:translateY(0) scale(1);pointer-events:auto;}
+.snd-drop-title{font-family:'Orbitron',monospace;font-size:10px;font-weight:700;color:var(--accent2);letter-spacing:1.5px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;}
+.snd-muted-badge{font-size:9px;color:var(--red);letter-spacing:.5px;border:1px solid rgba(255,64,96,0.4);border-radius:4px;padding:1px 5px;}
+.snd-master-row{display:flex;align-items:center;gap:8px;margin-bottom:12px;}
+.snd-master-lbl{font-size:9px;color:var(--text3);font-weight:700;letter-spacing:.8px;text-transform:uppercase;min-width:50px;}
+.snd-vol-pct{font-family:'Orbitron',monospace;font-size:9px;color:var(--accent2);min-width:28px;text-align:right;}
+.snd-divider{height:1px;background:rgba(42,80,144,0.35);margin:8px 0 10px;}
+.snd-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;}
+.snd-ch{display:flex;flex-direction:column;gap:4px;}
+.snd-ch-top{display:flex;align-items:center;justify-content:space-between;}
+.snd-ch-name{font-size:9px;color:var(--text2);font-weight:700;letter-spacing:.4px;text-transform:uppercase;display:flex;align-items:center;gap:3px;}
+.snd-ch-name .si{font-size:11px;}
+.snd-mchk{display:flex;align-items:center;gap:3px;font-size:8px;color:var(--text3);cursor:pointer;}
+.snd-mchk input{accent-color:var(--accent);cursor:pointer;width:10px;height:10px;}
+input[type=range].snd-sl{-webkit-appearance:none;appearance:none;width:100%;height:3px;border-radius:3px;outline:none;cursor:pointer;background:rgba(30,58,106,0.8);}
+input[type=range].snd-sl::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;border-radius:50%;background:var(--accent2);cursor:pointer;box-shadow:0 0 4px rgba(74,158,255,0.5);}
+input[type=range].snd-sl::-moz-range-thumb{width:11px;height:11px;border-radius:50%;border:none;background:var(--accent2);}
+.snd-test-row{margin-top:10px;display:flex;gap:4px;flex-wrap:wrap;align-items:center;}
+.snd-test-lbl{font-size:9px;color:var(--text3);letter-spacing:.4px;}
+.snd-tbtn{background:rgba(74,158,255,0.06);border:1px solid var(--border);border-radius:5px;padding:3px 7px;font-size:9px;font-weight:700;color:var(--text2);cursor:pointer;transition:all 0.1s;font-family:'Exo 2',sans-serif;}
+.snd-tbtn:hover{border-color:var(--accent);color:var(--accent);}
+.snd-tbtn:active{transform:scale(0.93);}
+
+/* ── DIFF / BEST / BOARD ── */
+.diff-row{display:flex;gap:5px;flex-wrap:wrap;}
+.diff-btn{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:5px 10px;font-size:11px;font-weight:700;color:var(--text2);cursor:pointer;transition:all 0.15s;font-family:'Exo 2',sans-serif;letter-spacing:.5px;}
+.diff-btn:hover{border-color:var(--accent);color:var(--accent);}
+.diff-btn.active{background:rgba(74,158,255,0.15);border-color:var(--accent);color:var(--accent2);}
+.new-btn{background:rgba(74,158,255,0.12);border:1px solid var(--accent);border-radius:10px;padding:7px 16px;font-size:12px;font-weight:700;color:var(--accent2);cursor:pointer;font-family:'Orbitron',monospace;letter-spacing:1px;transition:all 0.15s;text-transform:uppercase;}
+.new-btn:hover{background:rgba(74,158,255,0.25);box-shadow:0 0 14px rgba(74,158,255,0.3);}
+.new-btn:active{transform:scale(0.97);}
+.best-bar{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin-bottom:8px;}
+.best-chip{background:var(--panel2);border:1px solid var(--border);border-radius:7px;font-size:10px;font-weight:700;color:var(--text3);padding:3px 9px;letter-spacing:.5px;}
+.best-chip span{color:var(--gold);}
+.game-area{display:flex;align-items:flex-start;gap:16px;position:relative;}
+#board-wrap{background:var(--panel);border:1px solid var(--border2);border-radius:16px;padding:14px;box-shadow:0 0 40px rgba(74,158,255,0.1),inset 0 1px 0 rgba(74,158,255,0.08);overflow-x:auto;max-width:100%;position:relative;}
+#board{display:grid;gap:3px;}
+.cell{width:34px;height:34px;border-radius:7px;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;overflow:hidden;transition:transform 0.12s,box-shadow 0.12s;font-size:13px;font-weight:700;}
+.cell.hidden{background:var(--tile-off);border-top:1px solid var(--tile-off3);border-left:1px solid var(--tile-off3);border-right:1px solid rgba(5,8,15,0.8);border-bottom:1px solid rgba(5,8,15,0.8);}
+.cell.hidden:hover{background:var(--tile-off2);transform:scale(1.08);z-index:2;box-shadow:0 0 10px rgba(74,158,255,0.25);}
+.cell.hidden:active{transform:scale(0.95);}
+.cell .deco{font-size:13px;opacity:0.6;pointer-events:none;}
+.cell.flagged{background:var(--tile-off);}
+.cell.question{background:var(--tile-off);}
+.cell.revealed{background:var(--tile-on);border:1px solid rgba(30,58,106,0.5);cursor:default;}
+.cell.revealed:hover{transform:none;}
+.cell.mine-hit{background:rgba(255,64,96,0.25);border:1px solid var(--red);}
+.cell.mine-show{background:rgba(255,140,32,0.12);border:1px solid rgba(255,140,32,0.4);cursor:default;}
+.cell.mine-wrong{background:rgba(255,64,96,0.15);border:1px solid var(--red);}
+.cell-num{font-family:'Orbitron',monospace;font-size:13px;font-weight:700;line-height:1;}
+.n1{color:var(--num1)}.n2{color:var(--num2)}.n3{color:var(--num3)}.n4{color:var(--num4)}
+.n5{color:var(--num5)}.n6{color:var(--num6)}.n7{color:var(--num7)}.n8{color:var(--num8)}
+.bottom-bar{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:760px;width:100%;}
+.mini-stat{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:4px 12px;font-size:11px;font-weight:600;color:var(--text3);}
+.mini-stat span{color:var(--text);}
+.hint-bar{margin-top:8px;font-size:10px;color:var(--text3);letter-spacing:.5px;text-align:center;}
+.cell {
+    -webkit-user-select: none;   /* iOS Safari */
+    user-select: none;           /* all browsers */
+    -webkit-touch-callout: none; /* disables long-press menu */
+}
+* {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+.cell {
+    touch-action: manipulation;
+}
+
+/* ── SIDE TOAST ── */
+#side-toast{position:absolute;right:-210px;top:0;width:190px;background:var(--panel);border:1px solid var(--border2);border-radius:14px;padding:16px 14px;box-shadow:0 0 30px rgba(74,158,255,0.18),inset 0 1px 0 rgba(74,158,255,0.1);opacity:0;transform:translateX(16px);pointer-events:none;transition:opacity 0.5s cubic-bezier(.22,1,.36,1),transform 0.5s cubic-bezier(.22,1,.36,1);}
+#side-toast.visible{opacity:1;transform:translateX(0);pointer-events:auto;}
+.toast-icon{font-size:28px;text-align:center;margin-bottom:8px;}
+.toast-title{font-family:'Orbitron',monospace;font-size:12px;font-weight:900;color:var(--accent2);text-align:center;letter-spacing:1px;margin-bottom:10px;}
+.toast-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid rgba(30,58,106,0.5);font-size:11px;}
+.toast-row:last-of-type{border-bottom:none;}
+.toast-key{color:var(--text3);font-weight:600;letter-spacing:.5px;}
+.toast-val{font-family:'Orbitron',monospace;font-size:11px;font-weight:700;color:var(--accent2);}
+.toast-val.gold{color:var(--gold);}
+.toast-val.green{color:var(--green);}
+.toast-val.red{color:var(--red);}
+.toast-new-btn{margin-top:12px;width:100%;background:rgba(74,158,255,0.12);border:1px solid var(--accent);border-radius:8px;padding:6px;font-size:10px;font-weight:700;color:var(--accent2);cursor:pointer;font-family:'Orbitron',monospace;letter-spacing:1px;transition:all 0.15s;text-transform:uppercase;}
+.toast-new-btn:hover{background:rgba(74,158,255,0.25);}
+.toast-divider{height:1px;background:rgba(42,80,144,0.4);margin:8px 0;}
+
+/* ── ANIMATIONS ── */
+@keyframes reveal-pop{0%{transform:scale(0.7);opacity:0}60%{transform:scale(1.05)}100%{transform:scale(1);opacity:1}}
+@keyframes flag-bounce{0%{transform:scale(0)}50%{transform:scale(1.3)}100%{transform:scale(1)}}
+@keyframes mine-pulse{0%,100%{box-shadow:0 0 4px rgba(255,64,96,0.4)}50%{box-shadow:0 0 14px rgba(255,64,96,0.9)}}
+@keyframes scan-line{0%{top:-4px}100%{top:100%}}
+@keyframes warp{0%{transform:scale(0) translateX(var(--wx)) translateY(var(--wy));opacity:1}100%{transform:scale(1.5) translateX(var(--wx)) translateY(var(--wy));opacity:0}}
+@keyframes star-pop{0%{transform:scale(0) rotate(-20deg);opacity:0}60%{transform:scale(1.2) rotate(5deg)}100%{transform:scale(1) rotate(0);opacity:1}}
+.cell.just-revealed{animation:reveal-pop 0.2s ease-out;}
+.cell.just-flagged .flag-art{animation:flag-bounce 0.25s ease-out;}
+.cell.mine-hit{animation:mine-pulse 0.8s ease-in-out infinite;}
+.toast-icon.animate{animation:star-pop 0.6s cubic-bezier(.22,1,.36,1) both;}
+.scan{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:16px;}
+.scan::after{content:'';position:absolute;left:0;right:0;height:3px;background:rgba(74,158,255,0.12);animation:scan-line 3s linear infinite;top:0;}
+</style>
+</head>
+<body>
+
+<canvas id="starfield"></canvas>
+
+<div id="app">
+  <div class="title-row">
+    <div class="game-title">★ VOID SWEEP ★</div>
+    <div class="game-sub">deep space mine clearance</div>
+  </div>
+
+  <div class="top-panel">
+    <!-- Beacons stat -->
+    <div class="stat">
+      <span class="stat-icon">🚩</span>
+      <div class="stat-block">
+        <div class="stat-val" id="flag-count">0</div>
+        <div class="stat-label">Beacons</div>
+      </div>
+    </div>
+
+    <!-- Difficulty -->
+    <div class="diff-row">
+      <button class="diff-btn active" data-diff="easy" onclick="setDiff('easy')">Probe</button>
+      <button class="diff-btn" data-diff="medium" onclick="setDiff('medium')">Scout</button>
+      <button class="diff-btn" data-diff="hard" onclick="setDiff('hard')">Commander</button>
+      <button class="diff-btn" data-diff="expert" onclick="setDiff('expert')">Admiral</button>
+    </div>
+
+    <!-- Timer with animated SVG clock -->
+    <div class="stat">
+      <svg id="clock-svg" viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg">
+        <circle id="clock-face" cx="14" cy="14" r="12.5"/>
+        <!-- tick marks -->
+        <line class="clock-tick" x1="14" y1="3" x2="14" y2="5.5"/>
+        <line class="clock-tick" x1="14" y1="22.5" x2="14" y2="25"/>
+        <line class="clock-tick" x1="3" y1="14" x2="5.5" y2="14"/>
+        <line class="clock-tick" x1="22.5" y1="14" x2="25" y2="14"/>
+        <!-- hands -->
+        <line id="clock-hour" x1="14" y1="14" x2="14" y2="8"/>
+        <line id="clock-min"  x1="14" y1="14" x2="14" y2="6"/>
+        <line id="clock-sec"  x1="14" y1="14" x2="14" y2="5"/>
+        <circle id="clock-dot" cx="14" cy="14" r="1.6"/>
+      </svg>
+      <div class="stat-block">
+        <div class="stat-val" id="timer-val" style="font-size:14px;">0:00</div>
+        <div class="stat-label">Elapsed</div>
+      </div>
+    </div>
+
+    <!-- Gear sound button -->
+    <div class="gear-wrap" id="gear-wrap">
+      <div id="gear-btn" title="Click: mute/unmute  |  Hold or double-click: settings">
+        <!-- SVG Gear -->
+        <svg id="gear-svg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path class="gear-inner" d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/>
+          <path class="gear-inner" d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        <!-- Mute X overlay -->
+        <div id="mute-x">
+          <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <line x1="3" y1="3" x2="13" y2="13" stroke="#ff4060" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="13" y1="3" x2="3" y2="13" stroke="#ff4060" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+      <span id="gear-hint">hold for settings</span>
+
+      <!-- Sound dropdown -->
+      <div id="snd-dropdown">
+        <div class="snd-drop-title">
+          <span>AUDIO SETTINGS</span>
+          <span class="snd-muted-badge" id="snd-muted-badge" style="display:none">MUTED</span>
+        </div>
+
+        <div class="snd-master-row">
+          <span class="snd-master-lbl">🎚 Master</span>
+          <input type="range" class="snd-sl" id="master-vol" min="0" max="100" value="70" oninput="updateMasterVol(this.value)">
+          <span class="snd-vol-pct" id="master-vol-pct">70%</span>
+        </div>
+
+        <div class="snd-divider"></div>
+
+        <div class="snd-grid">
+          <div class="snd-ch">
+            <div class="snd-ch-top">
+              <span class="snd-ch-name"><span class="si">🔍</span>Cell Scan</span>
+              <label class="snd-mchk"><input type="checkbox" id="mute-reveal" onchange="setChanMute('reveal',this)"> mute</label>
+            </div>
+            <input type="range" class="snd-sl" id="vol-reveal" min="0" max="100" value="80" oninput="setChanVol('reveal',this.value)">
+          </div>
+          <div class="snd-ch">
+            <div class="snd-ch-top">
+              <span class="snd-ch-name"><span class="si">🚩</span>Beacon</span>
+              <label class="snd-mchk"><input type="checkbox" id="mute-flag" onchange="setChanMute('flag',this)"> mute</label>
+            </div>
+            <input type="range" class="snd-sl" id="vol-flag" min="0" max="100" value="75" oninput="setChanVol('flag',this.value)">
+          </div>
+          <div class="snd-ch">
+            <div class="snd-ch-top">
+              <span class="snd-ch-name"><span class="si">💫</span>Sweep</span>
+              <label class="snd-mchk"><input type="checkbox" id="mute-chord" onchange="setChanMute('chord',this)"> mute</label>
+            </div>
+            <input type="range" class="snd-sl" id="vol-chord" min="0" max="100" value="70" oninput="setChanVol('chord',this.value)">
+          </div>
+          <div class="snd-ch">
+            <div class="snd-ch-top">
+              <span class="snd-ch-name"><span class="si">★</span>Victory</span>
+              <label class="snd-mchk"><input type="checkbox" id="mute-win" onchange="setChanMute('win',this)"> mute</label>
+            </div>
+            <input type="range" class="snd-sl" id="vol-win" min="0" max="100" value="80" oninput="setChanVol('win',this.value)">
+          </div>
+          <div class="snd-ch">
+            <div class="snd-ch-top">
+              <span class="snd-ch-name"><span class="si">💥</span>Breach</span>
+              <label class="snd-mchk"><input type="checkbox" id="mute-explode" onchange="setChanMute('explode',this)"> mute</label>
+            </div>
+            <input type="range" class="snd-sl" id="vol-explode" min="0" max="100" value="65" oninput="setChanVol('explode',this.value)">
+          </div>
+          <div class="snd-ch">
+            <div class="snd-ch-top">
+              <span class="snd-ch-name"><span class="si">⟳</span>Warp In</span>
+              <label class="snd-mchk"><input type="checkbox" id="mute-newgame" onchange="setChanMute('newgame',this)"> mute</label>
+            </div>
+            <input type="range" class="snd-sl" id="vol-newgame" min="0" max="100" value="60" oninput="setChanVol('newgame',this.value)">
+          </div>
+        </div>
+
+        <div class="snd-test-row">
+          <span class="snd-test-lbl">TEST ▸</span>
+          <button class="snd-tbtn" onclick="snd.reveal()">Scan</button>
+          <button class="snd-tbtn" onclick="snd.flag()">Beacon</button>
+          <button class="snd-tbtn" onclick="snd.chord()">Sweep</button>
+          <button class="snd-tbtn" onclick="snd.win()">Win</button>
+          <button class="snd-tbtn" onclick="snd.explode()">Boom</button>
+          <button class="snd-tbtn" onclick="snd.newgame()">Warp</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="new-btn" onclick="startNewGame()">⟳ New Sector</button>
+  </div>
+
+  <div class="best-bar" id="best-bar"></div>
+
+  <div class="game-area">
+    <div style="position:relative;">
+      <div id="board-wrap">
+        <div class="scan"></div>
+        <div id="board"></div>
+      </div>
+    </div>
+
+    <div id="side-toast">
+      <div class="toast-icon" id="toast-icon">★</div>
+      <div class="toast-title" id="toast-title">SECTOR CLEAR</div>
+      <div class="toast-row"><span class="toast-key">Time</span><span class="toast-val" id="t-time">—</span></div>
+      <div class="toast-row"><span class="toast-key">Best</span><span class="toast-val gold" id="t-best">—</span></div>
+      <div class="toast-divider"></div>
+      <div class="toast-row"><span class="toast-key">Mines</span><span class="toast-val" id="t-mines">—</span></div>
+      <div class="toast-row"><span class="toast-key">Cleared</span><span class="toast-val green" id="t-cleared">—</span></div>
+      <div class="toast-row"><span class="toast-key">Rank</span><span class="toast-val gold" id="t-rank">—</span></div>
+      <button class="toast-new-btn" onclick="startNewGame()">⟳ New Sector</button>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <div class="mini-stat">Sector: <span id="stat-cells">0</span> cells</div>
+    <div class="mini-stat">Cleared: <span id="stat-revealed">0</span></div>
+    <div class="mini-stat">Mines: <span id="stat-mines">0</span></div>
+    <div class="mini-stat">Progress: <span id="stat-progress">0%</span></div>
+  </div>
+  <div class="hint-bar">Left click: scan &nbsp;|&nbsp; Right click: beacon 🚩 → query ❓ → clear &nbsp;|&nbsp; Hold Gear Icon for sound settings</div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════
+   STARFIELD  —  animated, multi-layer
+═══════════════════════════════════════════════ */
+(function initStarfield(){
+  const cv = document.getElementById('starfield');
+  const pr = window.devicePixelRatio || 1;
+  function resize(){
+  const h = Math.max(window.innerHeight, document.body.scrollHeight);
+  cv.width  = window.innerWidth * pr;
+  cv.height = h * pr;
+  cv.style.width  = window.innerWidth + 'px';
+  cv.style.height = h + 'px';
+}
+  resize();
+  window.addEventListener('resize', resize);
+
+  const ctx = cv.getContext('2d');
+
+  // Layer 1: tiny distant stars (static twinkle)
+  const tiny = Array.from({length:260}, () => ({
+    x: Math.random(), y: Math.random(),
+    r: Math.random() * 0.9 + 0.2,
+    phase: Math.random() * Math.PI * 2,
+    spd: 0.004 + Math.random() * 0.008,
+    hue: 180 + Math.random() * 60
+  }));
+
+  // Layer 2: mid stars (slow drift)
+  const mid = Array.from({length:60}, () => ({
+    x: Math.random(), y: Math.random(),
+    r: Math.random() * 1.4 + 0.5,
+    dx: (Math.random() - 0.5) * 0.00008,
+    dy: Math.random() * 0.00006 + 0.00002,
+    phase: Math.random() * Math.PI * 2,
+    spd: 0.003 + Math.random() * 0.006,
+    hue: 200 + Math.random() * 50
+  }));
+
+  // Layer 3: shooting stars
+  const shoots = [];
+  function spawnShoot(){
+    shoots.push({
+      x: Math.random() * 0.8 + 0.1,
+      y: Math.random() * 0.3,
+      len: 0.04 + Math.random() * 0.08,
+      spd: 0.0012 + Math.random() * 0.0016,
+      alpha: 0,
+      alive: true,
+      phase: 0
+    });
+  }
+  setInterval(() => { if(Math.random() < 0.45) spawnShoot(); }, 2800);
+
+  // Layer 4: nebula glow blobs (subtle)
+  const nebulae = Array.from({length:4}, () => ({
+    x: Math.random(), y: Math.random(),
+    rx: 0.12 + Math.random() * 0.18,
+    ry: 0.08 + Math.random() * 0.12,
+    hue: [200,240,270,180][Math.floor(Math.random()*4)],
+    phase: Math.random() * Math.PI * 2
+  }));
+
+  let frame = 0;
+  function draw(){
+    const W = cv.width / pr, H = cv.height / pr;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.save(); ctx.scale(pr, pr);
+
+    // Nebulae
+    nebulae.forEach(n => {
+      const alpha = 0.018 + 0.008 * Math.sin(frame * 0.003 + n.phase);
+      const gx = n.x * W, gy = n.y * H;
+      const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, n.rx * W);
+      g.addColorStop(0, `hsla(${n.hue},80%,55%,${alpha})`);
+      g.addColorStop(1, `hsla(${n.hue},60%,40%,0)`);
+      ctx.save();
+      ctx.scale(1, n.ry / n.rx);
+      ctx.beginPath();
+      ctx.arc(gx, gy * (n.rx / n.ry), n.rx * W, 0, Math.PI * 2);
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // Tiny stars
+    tiny.forEach(s => {
+      const a = 0.15 + 0.75 * (0.5 + 0.5 * Math.sin(frame * s.spd + s.phase));
+      ctx.beginPath();
+      ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = `hsla(${s.hue},70%,85%,${a})`;
+      ctx.fill();
+    });
+
+    // Mid drift stars with soft glow
+    mid.forEach(s => {
+      s.x += s.dx; s.y += s.dy;
+      if(s.y > 1) { s.y = 0; s.x = Math.random(); }
+      if(s.x < 0) s.x = 1; if(s.x > 1) s.x = 0;
+      const a = 0.4 + 0.5 * (0.5 + 0.5 * Math.sin(frame * s.spd + s.phase));
+      const sx = s.x * W, sy = s.y * H;
+      // glow
+      const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, s.r * 3.5);
+      g.addColorStop(0, `hsla(${s.hue},80%,90%,${a * 0.5})`);
+      g.addColorStop(1, `hsla(${s.hue},70%,70%,0)`);
+      ctx.beginPath();
+      ctx.arc(sx, sy, s.r * 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = g;
+      ctx.fill();
+      // core
+      ctx.beginPath();
+      ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = `hsla(${s.hue},90%,95%,${a})`;
+      ctx.fill();
+    });
+
+    // Shooting stars
+    for(let i = shoots.length - 1; i >= 0; i--){
+      const s = shoots[i];
+      s.phase += s.spd;
+      s.x += s.spd * 1.4;
+      s.y += s.spd * 0.45;
+      if(s.phase < 0.25) s.alpha = s.phase / 0.25;
+      else if(s.phase < 0.7) s.alpha = 1;
+      else s.alpha = Math.max(0, 1 - (s.phase - 0.7) / 0.3);
+      if(s.phase >= 1 || s.x > 1.1) { shoots.splice(i, 1); continue; }
+      const x1 = s.x * W, y1 = s.y * H;
+      const x0 = x1 - s.len * W * 1.2, y0 = y1 - s.len * H * 0.38;
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, `rgba(74,158,255,0)`);
+      g.addColorStop(0.6, `rgba(180,230,255,${s.alpha * 0.7})`);
+      g.addColorStop(1, `rgba(255,255,255,${s.alpha})`);
+      ctx.beginPath();
+      ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+
+    ctx.restore();
+    frame++;
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* ═══════════════════════════════════════════════
+   ANIMATED CLOCK HANDS
+═══════════════════════════════════════════════ */
+let clockRunning = false;
+let clockStartEpoch = null;
+
+function updateClock(){
+  if(!clockRunning) return;
+  const elapsed = (Date.now() - clockStartEpoch) / 1000; // seconds
+
+  const sec  = elapsed % 60;
+  const min  = (elapsed / 60) % 60;
+  const hour = (elapsed / 3600) % 12;
+
+  const cx = 14, cy = 14;
+  const secLen  = 8.5, minLen = 7.5, hourLen = 5.5;
+
+  function handPos(angle, len){
+    const rad = (angle * Math.PI / 180) - Math.PI / 2;
+    return { x2: cx + Math.cos(rad) * len, y2: cy + Math.sin(rad) * len };
+  }
+
+  const sp = handPos(sec  * 6,      secLen);
+  const mp = handPos(min  * 6,      minLen);
+  const hp = handPos(hour * 30,     hourLen);
+
+  const sh = document.getElementById('clock-sec');
+  const mh = document.getElementById('clock-min');
+  const hh = document.getElementById('clock-hour');
+
+  sh.setAttribute('x2', sp.x2.toFixed(2)); sh.setAttribute('y2', sp.y2.toFixed(2));
+  mh.setAttribute('x2', mp.x2.toFixed(2)); mh.setAttribute('y2', mp.y2.toFixed(2));
+  hh.setAttribute('x2', hp.x2.toFixed(2)); hh.setAttribute('y2', hp.y2.toFixed(2));
+
+  requestAnimationFrame(updateClock);
+}
+
+function startClock(){
+  clockRunning = true;
+  clockStartEpoch = Date.now();
+  requestAnimationFrame(updateClock);
+}
+
+function stopClock(){
+  clockRunning = false;
+}
+
+function resetClock(){
+  stopClock();
+  // Reset all hands to 12 o'clock
+  ['clock-sec','clock-min','clock-hour'].forEach(id => {
+    document.getElementById(id).setAttribute('x2','14');
+    document.getElementById(id).setAttribute('y2','5');
+  });
+  document.getElementById('clock-hour').setAttribute('y2','8');
+}
+
+/* ═══════════════════════════════════════════════
+   GEAR / SOUND DROPDOWN  (click=mute, hold=dropdown)
+═══════════════════════════════════════════════ */
+let dropOpen = false;
+let holdTimer = null;
+let holdTriggered = false;
+let lastClickTime = 0;
+
+const gearBtn  = document.getElementById('gear-btn');
+const dropdown = document.getElementById('snd-dropdown');
+
+function openDrop(){
+  dropOpen = true;
+  dropdown.classList.add('open');
+}
+function closeDrop(){
+  dropOpen = false;
+  dropdown.classList.remove('open');
+}
+
+gearBtn.addEventListener('mousedown', e => {
+  e.preventDefault();
+  holdTriggered = false;
+  holdTimer = setTimeout(() => {
+    holdTriggered = true;
+    dropOpen ? closeDrop() : openDrop();
+  }, 400); // 400ms hold
+});
+
+gearBtn.addEventListener('mouseup', e => {
+  clearTimeout(holdTimer);
+  if(!holdTriggered){
+    // Check double-click
+    const now = Date.now();
+    if(now - lastClickTime < 300){
+      // double-click → open settings
+      dropOpen ? closeDrop() : openDrop();
+    } else {
+      // single click → toggle mute
+      toggleMute();
+    }
+    lastClickTime = now;
+  }
+});
+
+gearBtn.addEventListener('mouseleave', () => clearTimeout(holdTimer));
+
+// Touch support
+gearBtn.addEventListener('touchstart', e => {
+  e.preventDefault();
+  holdTriggered = false;
+  holdTimer = setTimeout(() => {
+    holdTriggered = true;
+    dropOpen ? closeDrop() : openDrop();
+  }, 400);
+}, {passive:false});
+
+gearBtn.addEventListener('touchend', e => {
+  e.preventDefault();
+  clearTimeout(holdTimer);
+  if(!holdTriggered) toggleMute();
+});
+
+// Close dropdown when clicking outside
+document.addEventListener('mousedown', e => {
+  if(dropOpen && !document.getElementById('gear-wrap').contains(e.target)){
+    closeDrop();
+  }
+});
+
+/* ═══════════════════════════════════════════════
+   SOUND ENGINE  —  Web Audio API, calm & soft
+═══════════════════════════════════════════════ */
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+function getAC(){
+  if(!audioCtx) audioCtx = new AudioCtx();
+  if(audioCtx.state==='suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+const SS = {
+  masterMuted: false,
+  masterVol: 0.70,
+  ch: {
+    reveal:  {vol:0.80,muted:false},
+    flag:    {vol:0.75,muted:false},
+    chord:   {vol:0.70,muted:false},
+    win:     {vol:0.80,muted:false},
+    explode: {vol:0.65,muted:false},
+    newgame: {vol:0.60,muted:false},
+  }
+};
+function gv(ch){
+  if(SS.masterMuted||SS.ch[ch].muted) return 0;
+  return SS.masterVol * SS.ch[ch].vol;
+}
+function rev(ac,src,mix){
+  try{
+    const len=ac.sampleRate*1.0,buf=ac.createBuffer(2,len,ac.sampleRate);
+    for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.8);}
+    const conv=ac.createConvolver();conv.buffer=buf;
+    const dry=ac.createGain(),wet=ac.createGain();
+    dry.gain.value=1-mix;wet.gain.value=mix;
+    src.connect(dry);src.connect(conv);conv.connect(wet);
+    dry.connect(ac.destination);wet.connect(ac.destination);
+  }catch(e){src.connect(ac.destination);}
+}
+
+const snd = {
+  reveal(){
+    const v=gv('reveal');if(!v)return;
+    const ac=getAC(),t=ac.currentTime;
+    const osc=ac.createOscillator(),env=ac.createGain();
+    osc.type='sine';
+    osc.frequency.setValueAtTime(380+Math.random()*120,t);
+    osc.frequency.exponentialRampToValueAtTime(700+Math.random()*80,t+0.09);
+    env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(v*0.16,t+0.012);
+    env.gain.exponentialRampToValueAtTime(0.0001,t+0.38);
+    osc.connect(env);rev(ac,env,0.2);osc.start(t);osc.stop(t+0.42);
+  },
+  revealCascade(n){
+    const v=gv('reveal');if(!v)return;
+    const ac=getAC(),t=ac.currentTime;
+    for(let k=0;k<Math.min(n,9);k++){
+      const d=k*0.022,o=ac.createOscillator(),e=ac.createGain();
+      o.type='sine';const f=340+k*30+Math.random()*14;
+      o.frequency.setValueAtTime(f,t+d);o.frequency.exponentialRampToValueAtTime(f*1.45,t+d+0.1);
+      e.gain.setValueAtTime(0,t+d);e.gain.linearRampToValueAtTime(v*0.09,t+d+0.015);
+      e.gain.exponentialRampToValueAtTime(0.0001,t+d+0.32);
+      o.connect(e);e.connect(ac.destination);o.start(t+d);o.stop(t+d+0.36);
+    }
+  },
+  flag(){
+    const v=gv('flag');if(!v)return;
+    const ac=getAC(),t=ac.currentTime;
+    [440,660].forEach((f,i)=>{
+      const d=i*0.075,o=ac.createOscillator(),e=ac.createGain();
+      o.type='triangle';o.frequency.value=f;
+      e.gain.setValueAtTime(0,t+d);e.gain.linearRampToValueAtTime(v*0.13,t+d+0.015);
+      e.gain.exponentialRampToValueAtTime(0.0001,t+d+0.52);
+      o.connect(e);rev(ac,e,0.3);o.start(t+d);o.stop(t+d+0.58);
+    });
+  },
+  question(){
+    const v=gv('flag');if(!v)return;
+    const ac=getAC(),t=ac.currentTime;
+    const o=ac.createOscillator(),e=ac.createGain();
+    o.type='sine';o.frequency.setValueAtTime(560,t);o.frequency.linearRampToValueAtTime(490,t+0.18);
+    e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(v*0.11,t+0.018);
+    e.gain.exponentialRampToValueAtTime(0.0001,t+0.36);
+    o.connect(e);e.connect(ac.destination);o.start(t);o.stop(t+0.4);
+  },
+  chord(){
+    const v=gv('chord');if(!v)return;
+    const ac=getAC(),t=ac.currentTime;
+    [330,415,494,587,659,784].forEach((f,k)=>{
+      const d=k*0.04,o=ac.createOscillator(),e=ac.createGain();
+      o.type='sine';o.frequency.value=f;
+      e.gain.setValueAtTime(0,t+d);e.gain.linearRampToValueAtTime(v*0.09,t+d+0.02);
+      e.gain.exponentialRampToValueAtTime(0.0001,t+d+0.6);
+      o.connect(e);e.connect(ac.destination);o.start(t+d);o.stop(t+d+0.65);
+    });
+  },
+  explode(){
+    const v=gv('explode');if(!v)return;
+    const ac=getAC(),t=ac.currentTime;
+    const o=ac.createOscillator(),e=ac.createGain();
+    o.type='sine';o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(24,t+0.45);
+    e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(v*0.5,t+0.02);
+    e.gain.exponentialRampToValueAtTime(0.0001,t+0.65);
+    o.connect(e);e.connect(ac.destination);o.start(t);o.stop(t+0.7);
+    const bl=ac.sampleRate*0.4,nb=ac.createBuffer(1,bl,ac.sampleRate);
+    const nd=nb.getChannelData(0);
+    for(let i=0;i<bl;i++)nd[i]=(Math.random()*2-1)*Math.pow(1-i/bl,2.0);
+    const ns=ac.createBufferSource();ns.buffer=nb;
+    const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=800;
+    const ne=ac.createGain();ne.gain.setValueAtTime(v*0.18,t);ne.gain.exponentialRampToValueAtTime(0.0001,t+0.45);
+    ns.connect(lp);lp.connect(ne);ne.connect(ac.destination);ns.start(t);ns.stop(t+0.5);
+  },
+  win(){
+    const v=gv('win');if(!v)return;
+    const ac=getAC(),t=ac.currentTime;
+    [261.6,329.6,392,523.2,659.3,784,1046.5].forEach((f,k)=>{
+      const d=k*0.11,o=ac.createOscillator(),e=ac.createGain();
+      o.type=k<3?'triangle':'sine';o.frequency.value=f;
+      e.gain.setValueAtTime(0,t+d);e.gain.linearRampToValueAtTime(v*(0.17-k*0.01),t+d+0.04);
+      e.gain.exponentialRampToValueAtTime(0.0001,t+d+0.75);
+      o.connect(e);rev(ac,e,0.35);o.start(t+d);o.stop(t+d+0.85);
+    });
+    [523.2,659.3,784].forEach((f,k)=>{
+      const d=0.95+k*0.04,o=ac.createOscillator(),e=ac.createGain();
+      o.type='sine';o.frequency.value=f;
+      e.gain.setValueAtTime(0,t+d);e.gain.linearRampToValueAtTime(v*0.11,t+d+0.05);
+      e.gain.exponentialRampToValueAtTime(0.0001,t+d+1.2);
+      o.connect(e);e.connect(ac.destination);o.start(t+d);o.stop(t+d+1.3);
+    });
+  },
+  newgame(){
+    const v=gv('newgame');if(!v)return;
+    const ac=getAC(),t=ac.currentTime;
+    const o=ac.createOscillator(),e=ac.createGain();
+    o.type='sine';o.frequency.setValueAtTime(75,t);o.frequency.exponentialRampToValueAtTime(620,t+0.22);
+    o.frequency.exponentialRampToValueAtTime(310,t+0.42);
+    e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(v*0.22,t+0.05);
+    e.gain.exponentialRampToValueAtTime(0.0001,t+0.55);
+    o.connect(e);rev(ac,e,0.25);o.start(t);o.stop(t+0.6);
+    const hi=ac.createOscillator(),he=ac.createGain();
+    hi.type='sine';hi.frequency.setValueAtTime(2500,t+0.18);hi.frequency.exponentialRampToValueAtTime(1700,t+0.4);
+    he.gain.setValueAtTime(0,t+0.18);he.gain.linearRampToValueAtTime(v*0.07,t+0.23);
+    he.gain.exponentialRampToValueAtTime(0.0001,t+0.52);
+    hi.connect(he);he.connect(ac.destination);hi.start(t+0.18);hi.stop(t+0.56);
+  }
+};
+
+/* SOUND UI CONTROLS */
+function toggleMute(){
+  SS.masterMuted = !SS.masterMuted;
+  gearBtn.classList.toggle('muted', SS.masterMuted);
+  document.getElementById('snd-muted-badge').style.display = SS.masterMuted ? 'block' : 'none';
+  if(!SS.masterMuted) snd.reveal();
+}
+function updateMasterVol(val){
+  SS.masterVol = val/100;
+  document.getElementById('master-vol-pct').textContent = val+'%';
+}
+function setChanVol(ch,val){ SS.ch[ch].vol = val/100; }
+function setChanMute(ch,el){ SS.ch[ch].muted = el.checked; }
+
+/* ═══════════════════════════════════════════════
+   GAME ENGINE
+═══════════════════════════════════════════════ */
+const DIFFS={easy:{rows:9,cols:9,mines:10},medium:{rows:16,cols:16,mines:40},hard:{rows:16,cols:30,mines:99},expert:{rows:20,cols:30,mines:145}};
+const SPACE_DECOS=['✦','✧','·','◦','⋆','∘','⊹','⊱'];
+let diff='easy',cfg=DIFFS.easy,board=[],revealed=[],flagged=[],question=[],minePos=new Set();
+let gameState='idle',startTime=null,timerInterval=null,firstClick=true,flagCount=0,revealedCount=0,cellDecos=[];
+let bestTimes={easy:null,medium:null,hard:null,expert:null};
+let _cc=0;
+let pressTimer;
+let lastTap = 0;
+let lastCell = null;
+let isLongPress = false;
+
+function setDiff(d){diff=d;cfg=DIFFS[d];document.querySelectorAll('.diff-btn').forEach(b=>b.classList.toggle('active',b.dataset.diff===d));startNewGame();}
+
+function startNewGame(){
+  clearInterval(timerInterval);
+  resetClock();
+  gameState='idle';firstClick=true;flagCount=cfg.mines;revealedCount=0;startTime=null;
+  const total=cfg.rows*cfg.cols;
+  board=Array(total).fill(0);revealed=Array(total).fill(false);flagged=Array(total).fill(false);question=Array(total).fill(false);minePos=new Set();
+  cellDecos=Array.from({length:total},()=>Math.random()<0.22?SPACE_DECOS[Math.floor(Math.random()*SPACE_DECOS.length)]:'');
+  document.getElementById('flag-count').textContent=flagCount;
+  document.getElementById('timer-val').textContent='0:00';
+  document.getElementById('side-toast').classList.remove('visible');
+  updateStats();renderBoard();updateBestBar();
+  snd.newgame();
+}
+
+function placeMines(safeIdx){
+  const total=cfg.rows*cfg.cols,safe=new Set([safeIdx]);
+  for(const n of getNeighbors(safeIdx))safe.add(n);
+  while(minePos.size<cfg.mines){const r=Math.floor(Math.random()*total);if(!safe.has(r))minePos.add(r);}
+  for(let i=0;i<total;i++){if(minePos.has(i)){board[i]=-1;continue;}let c=0;for(const n of getNeighbors(i))if(minePos.has(n))c++;board[i]=c;}
+}
+
+function idx(r,c){return r*cfg.cols+c;}
+function rc(i){return[Math.floor(i/cfg.cols),i%cfg.cols];}
+function getNeighbors(i){const[r,c]=rc(i);const res=[];for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){if(dr===0&&dc===0)continue;const nr=r+dr,nc=c+dc;if(nr>=0&&nr<cfg.rows&&nc>=0&&nc<cfg.cols)res.push(idx(nr,nc));}return res;}
+
+function makeCellEl(i){
+  const cell=document.createElement('div');
+  cell.className='cell';cell.dataset.i=i;updateCellVisual(cell,i);
+  cell.addEventListener('click',()=>handleClick(i));
+  cell.addEventListener('contextmenu',e=>{e.preventDefault();handleRightClick(i);});
+  cell.addEventListener('dblclick',()=>handleChord(i));
+  cell.addEventListener('auxclick',e=>{if(e.button===1){e.preventDefault();handleChord(i);}});
+  cell.addEventListener("touchstart", () => onTouchStart(i));
+  cell.addEventListener("touchend", onTouchEnd);
+  cell.addEventListener("touchend", () => handleMobileTap(i));
+  return cell;
+}
+
+function renderBoard(){
+  const el=document.getElementById('board');
+  el.style.gridTemplateColumns=`repeat(${cfg.cols},34px)`;
+  el.innerHTML='';
+  for(let i=0;i<cfg.rows*cfg.cols;i++)el.appendChild(makeCellEl(i));
+}
+
+function getCellEl(i){return document.querySelector(`.cell[data-i="${i}"]`);}
+
+function updateCellVisual(cell,i,animate){
+  cell.innerHTML='';cell.className='cell';
+  if(!revealed[i]){
+    cell.classList.add('hidden');
+    if(flagged[i]){const s=document.createElement('span');s.className='flag-art';s.style.fontSize='16px';s.textContent='🚩';cell.appendChild(s);if(animate)cell.classList.add('just-flagged');}
+    else if(question[i]){cell.classList.remove('hidden');cell.classList.add('question');const s=document.createElement('span');s.style.fontSize='14px';s.style.color='#ffd060';s.textContent='❓';cell.appendChild(s);}
+    else if(cellDecos[i]){const s=document.createElement('span');s.className='deco';s.textContent=cellDecos[i];cell.appendChild(s);}
+    return;
+  }
+  if(minePos.has(i)){cell.classList.add('mine-show');const s=document.createElement('span');s.style.fontSize='16px';s.textContent='💥';cell.appendChild(s);return;}
+  cell.classList.add('revealed');
+  if(animate)cell.classList.add('just-revealed');
+  if(board[i]>0){const s=document.createElement('span');s.className=`cell-num n${board[i]}`;s.textContent=board[i];cell.appendChild(s);}
+}
+
+function handleClick(i){
+  if(gameState==='won'||gameState==='lost')return;
+  if(flagged[i]||question[i]||revealed[i])return;
+  if(firstClick){firstClick=false;placeMines(i);startTimer();gameState='playing';}
+  _cc=0;revealCell(i,true);
+  if(_cc>1) snd.revealCascade(_cc); else snd.reveal();
+  checkWin();refreshAllCells();updateStats();
+}
+
+function handleRightClick(i){
+  if(gameState==='won'||gameState==='lost')return;
+  if(revealed[i])return;
+  if(!flagged[i]&&!question[i]){flagged[i]=true;flagCount--;snd.flag();}
+  else if(flagged[i]){flagged[i]=false;question[i]=true;flagCount++;snd.question();}
+  else{question[i]=false;}
+  document.getElementById('flag-count').textContent=flagCount;
+  const cell=getCellEl(i);if(cell)updateCellVisual(cell,i,true);
+}
+
+function onTouchStart(i) {
+    isLongPress = false;
+
+    pressTimer = setTimeout(() => {
+      isLongPress = true;
+        handleRightClick(i); // 👈 this flags the cell
+    }, 250); // hold for 0.5 seconds
+}
+
+function onTouchEnd(i) {
+    clearTimeout(pressTimer);
+
+    if(isLongPress) return;
+    revealCell(i, true);
+}
+
+function handleChord(i){
+  if(gameState!=='playing')return;
+  if(!revealed[i]||board[i]===0)return;
+  const nb=getNeighbors(i);
+  if(nb.filter(n=>flagged[n]).length!==board[i])return;
+  snd.chord();
+  for(const n of nb)if(!flagged[n]&&!revealed[n]&&!question[n])revealCell(n,true);
+  checkWin();refreshAllCells();updateStats();
+}
+
+function handleMobileTap(i) {
+    let now = Date.now();
+
+    if (lastCell === i && (now - lastTap) < 300) {
+        handleChord(i); // 👈 same function as PC
+        lastTap = 0;
+        lastCell = null;
+        return;
+    }
+
+    lastTap = now;
+    lastCell = i;
+}
+
+function revealCell(i,animate){
+  if(revealed[i] || flagged[i] || question[i])return;
+  revealed[i]=true;
+  if(minePos.has(i)){
+    gameState='lost';revealAllMines(i);clearInterval(timerInterval);stopClock();
+    snd.explode();setTimeout(()=>showToast(false),500);return;
+  }
+  revealedCount++;_cc++;
+  if(board[i]===0)for(const n of getNeighbors(i))if(!revealed[n]&&!flagged[n])revealCell(n,false);
+}
+
+function revealAllMines(hitIdx){
+  for(let i=0;i<cfg.rows*cfg.cols;i++){
+    if(minePos.has(i)&&!flagged[i])revealed[i]=true;
+    if(flagged[i]&&!minePos.has(i)){flagged[i]=false;const cell=getCellEl(i);if(cell){cell.className='cell mine-wrong';const s=document.createElement('span');s.textContent='❌';s.style.fontSize='14px';cell.appendChild(s);}}
+  }
+  const h=getCellEl(hitIdx);if(h){h.className='cell mine-hit';h.innerHTML='<span style="font-size:18px">💥</span>';}
+  spawnWarpParticles(hitIdx);
+}
+
+function spawnWarpParticles(i){
+  const cell=getCellEl(i);if(!cell)return;
+  const rect=cell.getBoundingClientRect();
+  const boardRect=document.getElementById('board-wrap').getBoundingClientRect();
+  for(let k=0;k<12;k++){
+    const p=document.createElement('div');
+    const ang=Math.random()*Math.PI*2,dist=40+Math.random()*60;
+    p.style.cssText=`position:absolute;width:6px;height:6px;border-radius:50%;background:hsl(${Math.random()*60+180},100%,70%);pointer-events:none;z-index:99;top:${rect.top-boardRect.top+17}px;left:${rect.left-boardRect.left+17}px;--wx:${Math.cos(ang)*dist}px;--wy:${Math.sin(ang)*dist}px;animation:warp 0.6s ease-out ${k*30}ms forwards;`;
+    document.getElementById('board-wrap').appendChild(p);
+    setTimeout(()=>p.remove(),900);
+  }
+}
+
+function getRank(elapsed,mines){
+  if(elapsed<30&&mines<=10)return'★ ACE';
+  if(elapsed<60)return'◆ Elite';
+  if(elapsed<120)return'▲ Veteran';
+  if(elapsed<300)return'○ Pilot';
+  return'· Cadet';
+}
+
+function checkWin(){
+  if(gameState==='lost')return;
+  if(revealedCount>=cfg.rows*cfg.cols-cfg.mines){
+    gameState='won';clearInterval(timerInterval);stopClock();
+    const elapsed=startTime?Math.floor((Date.now()-startTime)/1000):0;
+    for(let i=0;i<cfg.rows*cfg.cols;i++)if(minePos.has(i)&&!flagged[i])flagged[i]=true;
+    flagCount=0;document.getElementById('flag-count').textContent=0;
+    if(bestTimes[diff]===null||elapsed<bestTimes[diff])bestTimes[diff]=elapsed;
+    refreshAllCells();updateBestBar();snd.win();
+    setTimeout(()=>showToast(true,elapsed),700);
+  }
+}
+
+function refreshAllCells(){for(let i=0;i<cfg.rows*cfg.cols;i++){const cell=getCellEl(i);if(cell)updateCellVisual(cell,i,false);}}
+
+function startTimer(){
+  startTime=Date.now();clearInterval(timerInterval);
+  startClock();
+  timerInterval=setInterval(()=>{
+    const e=Math.floor((Date.now()-startTime)/1000);
+    document.getElementById('timer-val').textContent=`${Math.floor(e/60)}:${String(e%60).padStart(2,'0')}`;
+  },500);
+}
+
+function updateStats(){
+  const total=cfg.rows*cfg.cols,safe=total-cfg.mines;
+  document.getElementById('stat-cells').textContent=total;
+  document.getElementById('stat-revealed').textContent=revealedCount;
+  document.getElementById('stat-mines').textContent=cfg.mines;
+  document.getElementById('stat-progress').textContent=safe>0?Math.round(revealedCount/safe*100)+'%':'0%';
+}
+
+function fmt(s){return`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}
+
+function showToast(win,elapsed){
+  const toast=document.getElementById('side-toast');
+  const icon=document.getElementById('toast-icon');
+  icon.textContent=win?'★':'💥';
+  icon.className='toast-icon animate';
+  setTimeout(()=>icon.classList.remove('animate'),700);
+  document.getElementById('toast-title').textContent=win?'SECTOR CLEAR':'HULL BREACH';
+  document.getElementById('toast-title').style.color=win?'var(--accent2)':'var(--red)';
+  if(win&&elapsed!==undefined){
+    const b=bestTimes[diff],isNewBest=b===elapsed;
+    document.getElementById('t-time').textContent=fmt(elapsed);
+    document.getElementById('t-time').className='toast-val'+(isNewBest?' gold':'');
+    document.getElementById('t-best').textContent=b!==null?fmt(b):'—';
+    document.getElementById('t-cleared').textContent=`${revealedCount}/${cfg.rows*cfg.cols-cfg.mines}`;
+    document.getElementById('t-mines').textContent=cfg.mines;
+    document.getElementById('t-rank').textContent=getRank(elapsed,cfg.mines);
+  }else{
+    document.getElementById('t-time').textContent=startTime?fmt(Math.floor((Date.now()-startTime)/1000)):'—';
+    document.getElementById('t-time').className='toast-val red';
+    document.getElementById('t-best').textContent=bestTimes[diff]!==null?fmt(bestTimes[diff]):'—';
+    document.getElementById('t-cleared').textContent=`${revealedCount}/${cfg.rows*cfg.cols-cfg.mines}`;
+    document.getElementById('t-mines').textContent=cfg.mines;
+    document.getElementById('t-rank').textContent='· Cadet';
+  }
+  toast.classList.add('visible');
+}
+
+function updateBestBar(){
+  const bar=document.getElementById('best-bar');
+  const icons={easy:'○',medium:'◇',hard:'△',expert:'★'};
+  bar.innerHTML=Object.entries(bestTimes).map(([d,t])=>`<div class="best-chip">${icons[d]} ${d}: <span>${t!==null?fmt(t):'--'}</span></div>`).join('');
+}
+
+startNewGame();
+</script>
+</body>
+</html>
